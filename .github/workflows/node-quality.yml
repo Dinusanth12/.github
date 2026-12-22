@@ -1,0 +1,68 @@
+# Reusable: install, then lint, typecheck, test and build, each only when it exists.
+name: node-quality
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: "22"
+      run-lint:
+        description: Run "npm run lint" if the script exists.
+        type: boolean
+        default: true
+      lint-blocking:
+        description: false makes a lint failure a warning instead of a red build.
+        type: boolean
+        default: true
+      run-test:
+        description: Run "npm test" if the script exists.
+        type: boolean
+        default: true
+      run-build:
+        description: Run "npm run build" if the script exists.
+        type: boolean
+        default: true
+      typecheck-command:
+        description: For example "npx tsc --noEmit". Empty skips it.
+        type: string
+        default: ""
+      working-directory:
+        type: string
+        default: .
+      timeout-minutes:
+        type: number
+        default: 15
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+          # Cache npm only when a lockfile exists to key on.
+          cache: ${{ hashFiles('**/package-lock.json') != '' && 'npm' || '' }}
+      - name: Install (npm ci when there is a lockfile)
+        run: if [ -f package-lock.json ]; then npm ci; else echo "no lockfile, nothing to install"; fi
+      - name: Lint
+        if: inputs.run-lint
+        continue-on-error: ${{ !inputs.lint-blocking }}
+        run: npm run --if-present lint
+      - name: Typecheck
+        if: inputs.typecheck-command != ''
+        run: ${{ inputs.typecheck-command }}
+      - name: Test
+        if: inputs.run-test
+        run: npm test --if-present
+      - name: Build
+        if: inputs.run-build
+        run: npm run --if-present build

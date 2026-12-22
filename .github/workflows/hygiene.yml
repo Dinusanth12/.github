@@ -1,0 +1,52 @@
+# Reusable: cheap repo hygiene. Lints the caller's workflow files, scans for leaked secrets,
+# and rejects large files and leftover merge markers.
+name: hygiene
+
+on:
+  workflow_call:
+    inputs:
+      max-file-mb:
+        description: Fail if a tracked file is bigger than this many MB.
+        type: number
+        default: 5
+      secret-scan:
+        type: boolean
+        default: true
+      timeout-minutes:
+        type: number
+        default: 10
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Lint workflow files (actionlint)
+        run: |
+          if ls .github/workflows/*.y*ml >/dev/null 2>&1; then
+            pipx run actionlint-py
+          fi
+      - name: Large files and merge markers
+        env:
+          MAX_MB: ${{ inputs.max-file-mb }}
+        run: |
+          bad=0
+          while IFS= read -r -d '' f; do
+            size=$(stat -c %s "$f")
+            if [ "$size" -gt $((MAX_MB * 1024 * 1024)) ]; then echo "::error file=$f::larger than ${MAX_MB} MB"; bad=1; fi
+          done < <(git ls-files -z)
+          if git grep -nIE '^(<<<<<<< |>>>>>>> )' -- . ':!*.md' ':!*.lock'; then
+            echo "::error::merge conflict markers found"; bad=1
+          fi
+          exit $bad
+      - name: Secret scan (gitleaks)
+        if: inputs.secret-scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

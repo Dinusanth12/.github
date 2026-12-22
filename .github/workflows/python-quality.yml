@@ -1,0 +1,58 @@
+# Reusable: lint with ruff and run pytest. Call it from a repo's ci.yml.
+name: python-quality
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        type: string
+        default: "3.12"
+      install-command:
+        description: Shell command that installs test dependencies. Empty skips it.
+        type: string
+        default: python -m pip install pytest
+      lint-select:
+        description: ruff rule codes. Default catches only real bugs (syntax errors, undefined names).
+        type: string
+        default: E9,F63,F7,F82
+      lint-blocking:
+        description: false makes lint failures a warning instead of a red build.
+        type: boolean
+        default: true
+      test-command:
+        description: Shell command(s) that run the tests or checks. Empty skips it.
+        type: string
+        default: python -m pytest -q
+      working-directory:
+        type: string
+        default: .
+      timeout-minutes:
+        type: number
+        default: 15
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ inputs.python-version }}
+          # Cache pip only when the repo has a requirements file or pyproject to key on.
+          cache: ${{ hashFiles('**/requirements*.txt', '**/pyproject.toml') != '' && 'pip' || '' }}
+      - name: Install
+        if: inputs.install-command != ''
+        run: ${{ inputs.install-command }}
+      - name: Lint (ruff)
+        continue-on-error: ${{ !inputs.lint-blocking }}
+        run: pipx run ruff check --select ${{ inputs.lint-select }} --output-format github .
+      - name: Test
+        if: inputs.test-command != ''
+        run: ${{ inputs.test-command }}
