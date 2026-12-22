@@ -1,0 +1,81 @@
+# Reusable: publish a site to GitHub Pages. The caller needs permissions pages: write and
+# id-token: write, and decides when it runs (for example after CI passes on main).
+name: pages-deploy
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to deploy. Empty means the caller's own commit.
+        type: string
+        default: ""
+      copy-paths:
+        description: Space-separated files and folders to copy into the site. Used when no build step makes the site.
+        type: string
+        default: ""
+      build-command:
+        description: Optional shell command that builds the site (run before copying).
+        type: string
+        default: ""
+      node-version:
+        description: Set to install Node before build-command. Empty skips Node.
+        type: string
+        default: ""
+      cache-path:
+        description: Optional folder to restore and save with the Actions cache (build-command downloads).
+        type: string
+        default: ""
+      cache-key:
+        description: Cache key when cache-path is set, for example statsbomb-<hash>.
+        type: string
+        default: ""
+      site-dir:
+        description: Folder to publish. If copy-paths is set, they are copied into it first.
+        type: string
+        default: _site
+      timeout-minutes:
+        type: number
+        default: 10
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@v7
+        if: inputs.node-version != ''
+        with:
+          node-version: ${{ inputs.node-version }}
+      - uses: actions/cache@v6
+        if: inputs.cache-path != ''
+        with:
+          path: ${{ inputs.cache-path }}
+          key: ${{ inputs.cache-key }}
+          restore-keys: ${{ inputs.cache-key }}
+      - name: Build
+        if: inputs.build-command != ''
+        run: ${{ inputs.build-command }}
+      - name: Collect the site files
+        if: inputs.copy-paths != ''
+        # COPY is a space-separated list on purpose, so it is left unquoted.
+        # shellcheck disable=SC2086
+        run: mkdir -p "$SITE" && cp -r $COPY "$SITE"/
+        env:
+          SITE: ${{ inputs.site-dir }}
+          COPY: ${{ inputs.copy-paths }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ inputs.site-dir }}
+      - id: deployment
+        uses: actions/deploy-pages@v5
