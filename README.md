@@ -29,8 +29,8 @@ Inputs: `node-version` (22), `run-lint`, `lint-blocking`, `run-test`, `run-build
 
 **pages-deploy** publishes a site to GitHub Pages. The caller decides when it runs and must grant
 `pages: write` and `id-token: write`. Either copy plain files (`copy-paths`) or build first
-(`build-command`, optional `node-version`, `cache-path` and `cache-key`).
-Inputs: `ref`, `copy-paths`, `build-command`, `node-version`, `cache-path`, `cache-key`, `site-dir`
+(`build-command`, optional `node-version`, `cache-path`, `cache-prefix` and `cache-hash-files`).
+Inputs: `ref`, `copy-paths`, `build-command`, `node-version`, `cache-path`, `cache-prefix`, `cache-hash-files`, `site-dir`
 (_site), `timeout-minutes` (10).
 
 **hygiene** lints the repo's workflow files with actionlint, scans for leaked secrets with gitleaks,

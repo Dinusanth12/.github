@@ -22,11 +22,15 @@ on:
         type: string
         default: ""
       cache-path:
-        description: Optional folder to restore and save with the Actions cache (build-command downloads).
+        description: Optional folder to restore and save with the Actions cache (for build-command downloads).
         type: string
         default: ""
-      cache-key:
-        description: Cache key when cache-path is set, for example statsbomb-<hash>.
+      cache-prefix:
+        description: Cache key prefix when cache-path is set, for example "statsbomb-".
+        type: string
+        default: ""
+      cache-hash-files:
+        description: Glob of files whose hash completes the cache key, for example scripts/fetch.mjs.
         type: string
         default: ""
       site-dir:
@@ -61,8 +65,8 @@ jobs:
         if: inputs.cache-path != ''
         with:
           path: ${{ inputs.cache-path }}
-          key: ${{ inputs.cache-key }}
-          restore-keys: ${{ inputs.cache-key }}
+          key: ${{ inputs.cache-prefix }}${{ hashFiles(inputs.cache-hash-files) }}
+          restore-keys: ${{ inputs.cache-prefix }}
       - name: Build
         if: inputs.build-command != ''
         run: ${{ inputs.build-command }}
